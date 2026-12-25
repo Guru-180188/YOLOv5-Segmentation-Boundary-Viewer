@@ -28,6 +28,37 @@ The segmentation predictor first gets YOLOv5's object masks, then for each mask:
 
 This is a boundary-only visualization; it does not remove pixels progressively from the mask center.
 
+## Boundary reduction technique
+
+The current implementation uses **external contour extraction**, rather than
+eroding the mask inward from its center:
+
+1. YOLOv5's predicted mask is resized to the output frame with nearest-neighbor
+   interpolation.
+2. `cv2.findContours(..., cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)` extracts
+   the outer contour of each mask. `RETR_EXTERNAL` ignores internal holes, while
+   `CHAIN_APPROX_NONE` preserves contour points without approximation.
+3. `cv2.drawContours(..., thickness=1)` redraws only the contour onto an empty
+   mask.
+
+This is a compact and effective way to convert a filled segmentation mask into
+a one-pixel outer boundary. It does not move from the center toward the
+boundary; it traces the boundary already present in the segmentation result.
+Bounding boxes and labels are disabled.
+
+The alternative **morphological boundary** technique is mask minus erosion:
+
+```python
+kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+eroded = cv2.erode(mask, kernel, iterations=1)
+boundary = cv2.subtract(mask, eroded)
+```
+
+This produces a boundary from the difference between the mask and its inward
+erosion. Contour extraction is used in the current project because it directly
+draws clean external outlines. OpenCV uses BGR channel order, so
+`(0, 0, 255)` is used for red.
+
 ## Repository layout
 
 - `yolo_segm.py` - project wrapper and default webcam configuration
