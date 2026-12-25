@@ -1,0 +1,20 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Generated inference output
+runs/
+
+# Downloaded model and source video
+*.pt
+car_moving.mp4
+
+# YOLOv5 is installed separately; its nested repository may be cloned by README instructions
+yolov5/

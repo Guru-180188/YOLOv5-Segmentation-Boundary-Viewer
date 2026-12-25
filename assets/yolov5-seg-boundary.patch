@@ -1,0 +1,49 @@
+diff --git a/segment/predict.py b/segment/predict.py
+index 16e73ff3..1f33d60a 100644
+--- a/segment/predict.py
++++ b/segment/predict.py
+@@ -34,6 +34,7 @@ import platform
+ import sys
+ from pathlib import Path
+ 
++import numpy as np
+ import torch
+ 
+ FILE = Path(__file__).resolve()
+@@ -184,8 +185,21 @@ def run(
+                     n = (det[:, 5] == c).sum()  # detections per class
+                     s += f"{n} {names[int(c)]}{'s' * (n > 1)}, "  # add to string
+ 
+-                # Mask plotting
+-                annotator.masks(masks, colors=[colors(x, True) for x in det[:, 5]])
++                # Convert full masks to 1-pixel outer contours before plotting.
++                boundary_masks = []
++                mask_array = masks.detach().cpu().numpy()
++                for mask in mask_array:
++                    mask = cv2.resize(mask.astype(np.uint8), (im0.shape[1], im0.shape[0]), interpolation=cv2.INTER_NEAREST)
++                    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
++                    boundary = np.zeros(mask.shape, dtype=np.uint8)
++                    cv2.drawContours(boundary, contours, -1, 1, thickness=1)
++                    boundary_masks.append(boundary.astype(bool))
++
++                annotator.masks(
++                    np.stack(boundary_masks),
++                    colors=[(0, 0, 255)] * len(boundary_masks),
++                    alpha=1.0,
++                )
+ 
+                 # Write results
+                 for j, (*xyxy, conf, cls) in enumerate(reversed(det[:, :6])):
+@@ -195,11 +209,7 @@ def run(
+                         with open(f"{txt_path}.txt", "a") as f:
+                             f.write(("%g " * len(line)).rstrip() % line + "\n")
+ 
+-                    if save_img or save_crop or view_img:  # Add bbox to image
+-                        c = int(cls)  # integer class
+-                        label = None if hide_labels else (names[c] if hide_conf else f"{names[c]} {conf:.2f}")
+-                        annotator.box_label(xyxy, label, color=colors(c, True))
+-                        # annotator.draw.polygon(segments[j], outline=colors(c, True), width=3)
++                    c = int(cls)
+                     if save_crop:
+                         save_one_box(xyxy, imc, file=save_dir / "crops" / names[c] / f"{p.stem}.jpg", BGR=True)
+ 
